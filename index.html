@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>منصة الأستاذ محمد رفعت</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+    <!-- CryptoJS للتشفير -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <style>
+        * { user-select: none; -webkit-user-select: none; }
+        body { font-family: 'Tajawal', sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; }
+        .page { display: none; }
+        .page.active { display: block; }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #888; border-radius: 4px; }
+        .fade-in { animation: fadeIn 0.5s; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .card { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); border-radius: 1.5rem; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); }
+        .secret-link { position: fixed; bottom: 10px; left: 10px; opacity: 0.1; transition: opacity 0.3s; z-index: 50; }
+        .secret-link:hover { opacity: 1; }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+<!-- ================================================= -->
+<!--  إعدادات Firebase (ضع إعداداتك هنا)               -->
+<!-- ================================================= -->
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyDnmC2p3aeyxGw4MaC2GDrotzQZ1gw4bdY",
+        authDomain: "mrmohamed-1fd2d.firebaseapp.com",
+        projectId: "mrmohamed-1fd2d",
+        storageBucket: "mrmohamed-1fd2d.firebasestorage.app",
+        messagingSenderId: "1065195232867",
+        appId: "1:1065195232867:web:d792f615f11320a50ae256",
+        measurementId: "G-CPJ1X5GWT2"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    // مفتاح التشفير (غيّره حسب رغبتك)
+    const SECRET_KEY = "mohamed_rifaat_secret_2024";
+</script>
+
+<!-- ================================================= -->
+<!--  التطبيق الرئيسي                                  -->
+<!-- ================================================= -->
+<div id="app" class="w-full max-w-4xl fade-in">
+
+    <!-- شاشة التحميل -->
+    <div id="loading-screen" class="text-center py-20 text-white">
+        <i class="fas fa-spinner fa-spin text-5xl"></i>
+        <p class="text-xl mt-4">جاري تحميل المنصة...</p>
+    </div>
+
+    <!-- الصفحة الرئيسية -->
+    <div id="home-page" class="page hidden">
+        <div class="card p-8 md:p-12 text-center">
+            <h1 class="text-4xl md:text-5xl font-bold text-gray-800 mb-4">منصة الأستاذ محمد رفعت</h1>
+            <p class="text-gray-600 text-lg mb-8">نظام الاختبارات الإلكترونية المتكامل</p>
+            <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                <button onclick="showPage('user-login')" class="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white px-8 py-4 rounded-xl text-lg font-semibold transition shadow-lg transform hover:scale-105">
+                    <i class="fas fa-user-graduate ml-2"></i> دخول الطالب
+                </button>
+                <button onclick="showPage('user-register')" class="bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white px-8 py-4 rounded-xl text-lg font-semibold transition shadow-lg transform hover:scale-105">
+                    <i class="fas fa-user-plus ml-2"></i> تسجيل جديد
+                </button>
+            </div>
+            <!-- رابط سري للأدمن -->
+            <div class="secret-link">
+                <a href="#" onclick="showPage('admin-login'); return false;" class="text-xs text-gray-500">🔑 دخول الأدمن</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- تسجيل دخول الطالب -->
+    <div id="user-login" class="page hidden">
+        <div class="card p-8 max-w-md mx-auto">
+            <h2 class="text-2xl font-bold text-gray-800 mb-6 text-center">تسجيل دخول الطالب</h2>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-gray-700 mb-1">رقم الهاتف</label>
+                    <input type="text" id="user-phone" placeholder="أدخل رقم الهاتف" class="w-full border border-gray-300 p-3 rounded-lg focus:ring-2 focus:ring-blue-400">
+                </div>
+                <div>
+                    <label class="block text-gray-700 mb-1">كلمة المرور</label>
+                    <input type="password" id="user-password" placeholder="أدخل كلمة المرور" class="w-full border border-gray-300 p-3 rounded-lg focus:ring-2 focus:ring-blue-400">
+                </div>
+                <button onclick="userLogin()" class="w-full bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white p-3 rounded-lg font-semibold transition">
+                    <i class="fas fa-sign-in-alt ml-2"></i> دخول
+                </button>
+            </div>
+            <div class="mt-4 text-center">
+                <button onclick="showPage('user-register')" class="text-blue-600 hover:text-blue-800 transition">ليس لديك حساب؟ سجل الآن</button>
+                <span class="mx-2 text-gray-400">|</span>
+                <button onclick="showPage('home-page')" class="text-gray-600 hover:text-gray-800 transition">العودة</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- تسجيل طالب جديد -->
+    <div id="user-register" class="page hidden">
+        <div class="card p-8 max-w-md mx-auto">
+            <h2 class="text-2xl font-bold text-gray-800 mb-6 text-center">تسجيل حساب طالب جديد</h2>
+            <div class="space-y-3">
+                <input type="text" id="reg-name" placeholder="الاسم" class="w-full border border-gray-300 p-3 rounded-lg focus:ring-2 focus:ring-blue-400">
+                <input type="text" id="reg-father" placeholder="اسم الأب" class="w-full border border-gray-300 p-3 rounded-lg focus:ring-2 focus:ring-blue-400">
+                <input type="text" id="reg-phone" placeholder="رقم الهاتف" class="w-full border border-gray-300 p-3 rounded-lg focus:ring-2 focus:ring-blue-400">
+                <select id="reg-grade" class="w-full border border-gray-300 p-3 rounded-lg focus:ring-2 focus:ring-blue-400">
+                    <option value="">اختر المرحلة الدراسية</option>
+                    <option value="الصف الأول الابتدائي">الصف الأول الابتدائي</option>
+                    <option value="الصف الثاني الابتدائي">الصف الثاني الابتدائي</option>
+                    <option value="الصف الثالث الابتدائي">الصف الثالث الابتدائي</option>
+                    <option value="الصف الرابع الابتدائي">الصف الرابع الابتدائي</option>
+                    <option value="الصف الخامس الابتدائي">الصف الخامس الابتدائي</option>
+                    <option value="الصف السادس الابتدائي">الصف السادس الابتدائي</option>
+                    <option value="الصف الأول الإعدادي">الصف الأول الإعدادي</option>
+                    <option value="الصف الثاني الإعدادي">الصف الثاني الإعدادي</option>
+                    <option value="الصف الثالث الإعدادي">الصف الثالث الإعدادي</option>
+                    <option value="الصف الأول الثانوي">الصف الأول الثانوي</option>
+                    <option value="الصف الثاني الثانوي">الصف الثاني الثانوي</option>
+                    <option value="الصف الثالث الثانوي">الصف الثالث الثانوي</option>
+                </select>
+                <input type="password" id="reg-password" placeholder="كلمة المرور" class="w-full border border-gray-300 p-3 rounded-lg focus:ring-2 focus:ring-blue-400">
+                <button onclick="userRegister()" class="w-full bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white p-3 rounded-lg font-semibold transition">
+                    <i class="fas fa-user-plus ml-2"></i> تسجيل
+                </button>
+            </div>
+            <div class="mt-4 text-center">
+                <button onclick="showPage('user-login')" class="text-blue-600 hover:text-blue-800 transition">لدي حساب</button>
+                <span class="mx-2 text-gray-400">|</span>
+                <button onclick="showPage('home-page')" class="text-gray-600 hover:text-gray-800 transition">العودة</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- تسجيل دخول الأدمن (رابط سري) -->
+    <div id="admin-login" class="page hidden">
+        <div class="card p-8 max-w-md mx-auto">
+            <h2 class="text-2xl font-bold text-gray-800 mb-6 text-center">دخول الأدمن</h2>
+            <p class="text-sm text-gray-600 mb-4 text-center">استخدم رقم هاتفك وكلمة المرور</p>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-gray-700 mb-1">رقم الهاتف</label>
+                    <input type="text" id="admin-phone" placeholder="رقم الهاتف" class="w-full border border-gray-300 p-3 rounded-lg focus:ring-2 focus:ring-green-400" dir="ltr">
+                </div>
+                <div>
+                    <label class="block text-gray-700 mb-1">كلمة المرور</label>
+                    <input type="password" id="admin-password" placeholder="كلمة المرور" class="w-full border border-gray-300 p-3 rounded-lg focus:ring-2 focus:ring-green-400">
+                </div>
+                <button onclick="adminLogin()" class="w-full bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white p-3 rounded-lg font-semibold transition">
+                    <i class="fas fa-sign-in-alt ml-2"></i> دخول
+                </button>
+            </div>
+            <div class="mt-4 text-center">
+                <button onclick="showPage('home-page')" class="text-gray-600 hover:text-gray-800 transition">العودة</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- لوحة تحكم الأدمن -->
+    <div id="admin-dashboard" class="page hidden">
+        <div class="card p-6">
+            <div class="flex flex-col md:flex-row justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold text-gray-800">لوحة تحكم الأدمن</h2>
+                <div class="flex items-center gap-4 mt-3 md:mt-0">
+                    <span class="bg-blue-100 text-blue-800 px-4 py-2 rounded-full text-sm font-semibold" id="admin-role"></span>
+                    <span class="bg-purple-100 text-purple-800 px-4 py-2 rounded-full text-sm font-semibold" id="admin-phone-display"></span>
+                    <button onclick="logout()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm transition">
+                        <i class="fas fa-sign-out-alt ml-1"></i> تسجيل خروج
+                    </button>
+                </div>
+            </div>
+
+            <!-- تبويبات -->
+            <div class="border-b border-gray-200 mb-6 overflow-x-auto">
+                <nav class="flex space-x-4 rtl:space-x-reverse">
+                    <button onclick="showAdminTab('users-tab')" class="tab-btn px-4 py-2 font-medium text-sm rounded-t-lg hover:bg-gray-100 transition" data-tab="users-tab">
+                        <i class="fas fa-users ml-1"></i> الطلاب
+                    </button>
+                    <button onclick="showAdminTab('exams-tab')" class="tab-btn px-4 py-2 font-medium text-sm rounded-t-lg hover:bg-gray-100 transition" data-tab="exams-tab">
+                        <i class="fas fa-file-alt ml-1"></i> الاختبارات
+                    </button>
+                    <button onclick="showAdminTab('admins-tab')" class="tab-btn px-4 py-2 font-medium text-sm rounded-t-lg hover:bg-gray-100 transition" data-tab="admins-tab">
+                        <i class="fas fa-user-shield ml-1"></i> المشرفين
+                    </button>
+                    <button onclick="showAdminTab('results-tab')" class="tab-btn px-4 py-2 font-medium text-sm rounded-t-lg hover:bg-gray-100 transition" data-tab="results-tab">
+                        <i class="fas fa-chart-bar ml-1"></i> النتائج
+                    </button>
+                    <button onclick="showAdminTab('requests-tab')" class="tab-btn px-4 py-2 font-medium text-sm rounded-t-lg hover:bg-gray-100 transition" data-tab="requests-tab">
+                        <i class="fas fa-key ml-1"></i> طلبات تغيير كلمة المرور
+                    </button>
+                </nav>
+            </div>
+
+            <!-- محتوى التبويبات -->
+            <div id="users-tab" class="tab-content hidden"></div>
+            <div id="exams-tab" class="tab-content hidden"></div>
+            <div id="admins-tab" class="tab-content hidden"></div>
+            <div id="results-tab" class="tab-content hidden"></div>
+            <div id="requests-tab" class="tab-content hidden"></div>
+        </div>
+    </div>
+
+    <!-- لوحة تحكم الطالب -->
+    <div id="student-dashboard" class="page hidden">
+        <div class="card p-6">
+            <div class="flex flex-col md:flex-row justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold text-gray-800">مرحباً <span id="student-name"></span></h2>
+                <button onclick="logout()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm transition mt-3 md:mt-0">
+                    <i class="fas fa-sign-out-alt ml-1"></i> تسجيل خروج
+                </button>
+            </div>
+            <div class="bg-blue-50 p-4 rounded-xl mb-6">
+                <p class="text-gray-700"><i class="fas fa-phone ml-2"></i> رقم الهاتف: <span id="student-phone"></span></p>
+                <p class="text-gray-700"><i class="fas fa-graduation-cap ml-2"></i> المرحلة: <span id="student-grade"></span></p>
+            </div>
+
+            <!-- البحث عن اختبار -->
+            <div class="mb-6">
+                <div class="relative">
+                    <input type="text" id="search-exam" placeholder="ابحث عن اختبار..." class="w-full border border-gray-300 p-3 pr-10 rounded-lg focus:ring-2 focus:ring-blue-400">
+                    <i class="fas fa-search absolute left-3 top-3 text-gray-400"></i>
+                </div>
+            </div>
+
+            <h3 class="text-xl font-semibold mb-3">الاختبارات المتاحة</h3>
+            <div id="available-exams" class="space-y-3"></div>
+        </div>
+    </div>
+
+    <!-- شاشة أداء الاختبار -->
+    <div id="exam-page" class="page hidden">
+        <div class="card p-6">
+            <div class="flex justify-between items-center mb-6">
+                <h2 id="exam-title" class="text-2xl font-bold text-gray-800"></h2>
+                <div class="bg-red-600 text-white px-6 py-3 rounded-xl text-2xl font-mono" id="exam-timer"></div>
+            </div>
+            <form id="exam-form" onsubmit="event.preventDefault(); submitExam();">
+                <div id="questions-container" class="space-y-6"></div>
+                <button type="submit" class="bg-green-600 hover:bg-green-700 text-white px-8 py-3 rounded-xl text-lg font-semibold transition mt-6">
+                    <i class="fas fa-check-double ml-2"></i> تسليم الإجابات
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- شاشة نتيجة الاختبار -->
+    <div id="result-page" class="page hidden max-w-md mx-auto">
+        <div class="card p-8 text-center">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">نتيجة الاختبار</h2>
+            <p class="text-5xl text-green-600 font-bold mb-4" id="result-score"></p>
+            <p id="result-message" class="text-gray-600 mb-6"></p>
+            <button onclick="goToStudentDashboard()" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg transition">
+                <i class="fas fa-home ml-2"></i> العودة للوحة التحكم
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ================================================= -->
+<!--  جافا سكريبت الرئيسي (منطق التطبيق)               -->
+<!-- ================================================= -->
+<script>
+    // متغيرات عامة
+    let currentUser = null; // { id, type: 'student' or 'admin', ...data }
+    let currentExam = null;
+    let currentAttempt = null;
+    let examStartTime = null;
+    let examTimerInterval = null;
+
+    // عناصر الصفحات
+    const pages = ['home-page', 'user-login', 'user-register', 'admin-login', 'admin-dashboard', 'student-dashboard', 'exam-page', 'result-page'];
+
+    function showPage(pageId) {
+        pages.forEach(p => {
+            document.getElementById(p).classList.add('hidden');
+            document.getElementById(p).classList.remove('active');
+        });
+        document.getElementById(pageId).classList.remove('hidden');
+        document.getElementById(pageId).classList.add('active');
+        if (pageId === 'admin-dashboard') loadAdminDashboard();
+        else if (pageId === 'student-dashboard') loadStudentDashboard();
+    }
+
+    // دالة لجلب مجموعة من Firestore
+    async function getCollection(collectionName) {
+        const snapshot = await db.collection(collectionName).get();
+        return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    }
+
+    // التحقق من وجود مشرفين (لأول مرة)
+    async function checkAnyAdmin() {
+        const admins = await getCollection('admins');
+        // لا نفعل شيئاً خاصاً، فقط نعرض الصفحة الرئيسية. أول مسجل سيكون مالكاً.
+    }
+
+    // تسجيل طالب جديد (إذا كان أول مستخدم يصبح مالكاً)
+    async function userRegister() {
+        const name = document.getElementById('reg-name').value;
+        const father = document.getElementById('reg-father').value;
+        const phone = document.getElementById('reg-phone').value;
+        const grade = document.getElementById('reg-grade').value;
+        const password = document.getElementById('reg-password').value;
+        if (!name || !father || !phone || !grade || !password) {
+            alert('يرجى ملء جميع الحقول');
+            return;
+        }
+        // التحقق من عدم تكرار رقم الهاتف
+        const existingUser = await db.collection('users').where('phone', '==', phone).get();
+        if (!existingUser.empty) {
+            alert('رقم الهاتف موجود مسبقاً');
+            return;
+        }
+
+        // تشفير كلمة المرور
+        const encrypted = CryptoJS.AES.encrypt(password, SECRET_KEY).toString();
+
+        // إنشاء حساب طالب
+        const userData = {
+            name, father_name: father, phone, class_group: grade,
+            password: encrypted,
+            createdAt: new Date()
+        };
+        const userRef = await db.collection('users').add(userData);
+
+        // التحقق من عدد المشرفين: إذا كان 0، فهذا أول مستخدم، نجعله مالكاً
+        const admins = await getCollection('admins');
+        if (admins.length === 0) {
+            // إنشاء حساب أدمن (مالك) بنفس البيانات
+            await db.collection('admins').add({
+                username: phone,
+                phone: phone,
+                password: encrypted,
+                role: 'owner',
+                name: name,
+                createdAt: new Date()
+            });
+            alert('تم تسجيلك كأول مستخدم وتم تعيينك مالكاً للمنصة. يمكنك الدخول كطالب أو كأدمن بنفس البيانات.');
+        } else {
+            alert('تم تسجيل حسابك بنجاح كطالب.');
+        }
+
+        // تسجيل الدخول تلقائياً كطالب
+        currentUser = { id: userRef.id, ...userData, type: 'student' };
+        showPage('student-dashboard');
+    }
+
+    // تسجيل دخول الطالب
+    async function userLogin() {
+        const phone = document.getElementById('user-phone').value;
+        const password = document.getElementById('user-password').value;
+        const snapshot = await db.collection('users').where('phone', '==', phone).get();
+        if (snapshot.empty) {
+            alert('رقم الهاتف غير موجود');
+            return;
+        }
+        const userDoc = snapshot.docs[0];
+        const userData = userDoc.data();
+        const decrypted = CryptoJS.AES.decrypt(userData.password, SECRET_KEY).toString(CryptoJS.enc.Utf8);
+        if (decrypted === password) {
+            currentUser = { id: userDoc.id, ...userData, type: 'student' };
+            showPage('student-dashboard');
+        } else {
+            alert('كلمة المرور غير صحيحة');
+        }
+    }
+
+    // تسجيل دخول الأدمن
+    async function adminLogin() {
+        const phone = document.getElementById('admin-phone').value;
+        const password = document.getElementById('admin-password').value;
+        const snapshot = await db.collection('admins').where('phone', '==', phone).get();
+        if (snapshot.empty) {
+            alert('رقم الهاتف غير موجود في سجلات المشرفين');
+            return;
+        }
+        const adminDoc = snapshot.docs[0];
+        const adminData = adminDoc.data();
+        const decrypted = CryptoJS.AES.decrypt(adminData.password, SECRET_KEY).toString(CryptoJS.enc.Utf8);
+        if (decrypted === password) {
+            currentUser = { id: adminDoc.id, ...adminData, type: 'admin' };
+            showPage('admin-dashboard');
+        } else {
+            alert('كلمة المرور غير صحيحة');
+        }
+    }
+
+    // تسجيل الخروج
+    function logout() {
+        currentUser = null;
+        showPage('home-page');
+    }
+
+    // ========== لوحة تحكم الأدمن ==========
+    async function loadAdminDashboard() {
+        document.getElementById('admin-role').innerText = currentUser.role === 'owner' ? 'مالك' : 'مشرف';
+        document.getElementById('admin-phone-display').innerText = `📞 ${currentUser.phone}`;
+        showAdminTab('users-tab');
+    }
+
+    function showAdminTab(tabId) {
+        document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+        document.getElementById(tabId).classList.remove('hidden');
+        if (tabId === 'users-tab') loadUsersTab();
+        else if (tabId === 'exams-tab') loadExamsTab();
+        else if (tabId === 'admins-tab' && currentUser.role === 'owner') loadAdminsTab();
+        else if (tabId === 'results-tab') loadResultsTab();
+        else if (tabId === 'requests-tab') loadRequestsTab();
+    }
+
+    // عرض الطلاب مع زر الترقية للمالك
+    async function loadUsersTab() {
+        const users = await getCollection('users');
+        const admins = await getCollection('admins');
+        const adminPhones = admins.map(a => a.phone);
+
+        let html = '<table class="w-full border"><thead><tr class="bg-gray-200"><th class="border p-2">الاسم</th><th>اسم الأب</th><th>رقم الهاتف</th><th>المرحلة</th><th>كلمة المرور</th><th>إجراءات</th></tr></thead><tbody>';
+        for (const user of users) {
+            let decrypted = '';
+            try {
+                decrypted = CryptoJS.AES.decrypt(user.password, SECRET_KEY).toString(CryptoJS.enc.Utf8);
+            } catch (e) { decrypted = 'خطأ'; }
+            const isAdmin = adminPhones.includes(user.phone);
+            html += `<tr>
+                <td class="border p-2">${user.name}</td>
+                <td class="border p-2">${user.father_name}</td>
+                <td class="border p-2">${user.phone}</td>
+                <td class="border p-2">${user.class_group}</td>
+                <td class="border p-2">${decrypted}</td>
+                <td class="border p-2">
+                    ${!isAdmin && currentUser.role === 'owner' ? 
+                        `<button onclick="promoteToAdmin('${user.id}', '${user.phone}', '${user.password}', '${user.name}')" class="bg-green-600 text-white px-2 py-1 rounded text-sm"><i class="fas fa-arrow-up ml-1"></i> ترقية لمشرف</button>` : 
+                        (isAdmin ? '<span class="text-green-600">مشرف</span>' : '')
+                    }
+                    <button onclick="deleteUser('${user.id}')" class="bg-red-600 text-white px-2 py-1 rounded text-sm"><i class="fas fa-trash ml-1"></i> حذف</button>
+                </td>
+            </tr>`;
+        }
+        html += '</tbody></table>';
+        document.getElementById('users-tab').innerHTML = html;
+    }
+
+    // ترقية مستخدم إلى مشرف
+    async function promoteToAdmin(userId, phone, encryptedPassword, name) {
+        if (!confirm('هل أنت متأكد من ترقية هذا المستخدم إلى مشرف؟')) return;
+        const existing = await db.collection('admins').where('phone', '==', phone).get();
+        if (!existing.empty) {
+            alert('هذا المستخدم مشرف بالفعل');
+            return;
+        }
+        await db.collection('admins').add({
+            username: phone,
+            phone: phone,
+            password: encryptedPassword,
+            role: 'admin',
+            name: name,
+            createdAt: new Date()
+        });
+        alert('تمت الترقية بنجاح. يمكن للمستخدم الآن الدخول كأدمن بنفس رقم الهاتف وكلمة المرور.');
+        loadUsersTab();
+    }
+
+    async function deleteUser(userId) {
+        if (confirm('هل أنت متأكد؟')) {
+            await db.collection('users').doc(userId).delete();
+            loadUsersTab();
+        }
+    }
+
+    // عرض الاختبارات
+    async function loadExamsTab() {
+        const exams = await getCollection('exams');
+        let html = '<div class="mb-4"><button onclick="showAddExamForm()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg"><i class="fas fa-plus ml-1"></i> إضافة اختبار جديد</button></div>';
+        html += '<div class="space-y-2">';
+        exams.forEach(exam => {
+            html += `<div class="border p-3 rounded flex justify-between items-center">
+                <div><strong>${exam.title}</strong> - المدة: ${exam.duration} دقيقة</div>
+                <div>
+                    <button onclick="editExam('${exam.id}')" class="bg-blue-600 text-white px-2 py-1 rounded text-sm"><i class="fas fa-edit ml-1"></i> تعديل</button>
+                    <button onclick="deleteExam('${exam.id}')" class="bg-red-600 text-white px-2 py-1 rounded text-sm"><i class="fas fa-trash ml-1"></i> حذف</button>
+                    <button onclick="manageQuestions('${exam.id}')" class="bg-purple-600 text-white px-2 py-1 rounded text-sm"><i class="fas fa-question-circle ml-1"></i> الأسئلة</button>
+                </div>
+            </div>`;
+        });
+        html += '</div>';
+        document.getElementById('exams-tab').innerHTML = html;
+    }
+
+    function showAddExamForm() {
+        const title = prompt('عنوان الاختبار');
+        if (!title) return;
+        const duration = prompt('المدة بالدقائق');
+        if (!duration) return;
+        db.collection('exams').add({
+            title, duration: parseInt(duration),
+            createdBy: currentUser.id,
+            createdAt: new Date()
+        }).then(() => loadExamsTab());
+    }
+
+    function editExam(examId) {
+        const title = prompt('العنوان الجديد');
+        if (title) {
+            db.collection('exams').doc(examId).update({ title });
+            loadExamsTab();
+        }
+    }
+
+    function deleteExam(examId) {
+        if (confirm('سيتم حذف جميع الأسئلة المرتبطة. متأكد؟')) {
+            db.collection('exams').doc(examId).delete();
+            loadExamsTab();
+        }
+    }
+
+    function manageQuestions(examId) {
+        const qText = prompt('نص السؤال');
+        if (!qText) return;
+        const correct = prompt('الإجابة الصحيحة');
+        if (!correct) return;
+        db.collection('questions').add({
+            exam_id: examId,
+            question_text: qText,
+            correct_answer: correct,
+            points: 1,
+            type: 'text'
+        }).then(() => alert('تمت إضافة السؤال'));
+    }
+
+    // عرض المشرفين (للمالك فقط)
+    async function loadAdminsTab() {
+        const admins = await getCollection('admins');
+        let html = '<table class="w-full border"><thead><tr><th>رقم الهاتف</th><th>الاسم</th><th>الدور</th><th>إجراءات</th></tr></thead><tbody>';
+        admins.forEach(admin => {
+            html += `<tr>
+                <td class="border p-2">${admin.phone}</td>
+                <td class="border p-2">${admin.name || ''}</td>
+                <td class="border p-2">${admin.role === 'owner' ? 'مالك' : 'مشرف'}</td>
+                <td class="border p-2">
+                    ${admin.role !== 'owner' ? `<button onclick="deleteAdmin('${admin.id}')" class="bg-red-600 text-white px-2 py-1 rounded text-sm"><i class="fas fa-trash ml-1"></i> حذف</button>` : ''}
+                </td>
+            </tr>`;
+        });
+        html += '</tbody></table>';
+        document.getElementById('admins-tab').innerHTML = html;
+    }
+
+    function deleteAdmin(adminId) {
+        if (confirm('حذف المشرف؟')) {
+            db.collection('admins').doc(adminId).delete().then(() => loadAdminsTab());
+        }
+    }
+
+    // عرض النتائج
+    async function loadResultsTab() {
+        const attempts = await getCollection('attempts');
+        const users = await getCollection('users');
+        const exams = await getCollection('exams');
+        const usersMap = Object.fromEntries(users.map(u => [u.id, u]));
+        const examsMap = Object.fromEntries(exams.map(e => [e.id, e]));
+
+        let html = '<table class="w-full border"><thead><tr><th>الطالب</th><th>الاختبار</th><th>النتيجة</th><th>التاريخ</th><th>تفاصيل</th></tr></thead><tbody>';
+        for (const att of attempts) {
+            const user = usersMap[att.user_id] || { name: 'غير معروف' };
+            const exam = examsMap[att.exam_id] || { title: 'غير معروف' };
+            html += `<tr>
+                <td class="border p-2">${user.name}</td>
+                <td class="border p-2">${exam.title}</td>
+                <td class="border p-2">${att.score !== null ? att.score : 'لم يكتمل'}</td>
+                <td class="border p-2">${att.end_time ? new Date(att.end_time.toDate()).toLocaleString('ar-EG') : 'جاري'}</td>
+                <td class="border p-2"><button onclick="viewAttemptDetails('${att.id}')" class="bg-blue-600 text-white px-2 py-1 rounded text-sm">عرض</button></td>
+            </tr>`;
+        }
+        html += '</tbody></table>';
+        document.getElementById('results-tab').innerHTML = html;
+    }
+
+    async function viewAttemptDetails(attemptId) {
+        const answersSnap = await db.collection('answers').where('attempt_id', '==', attemptId).get();
+        const answers = answersSnap.docs.map(d => d.data());
+        const attemptSnap = await db.collection('attempts').doc(attemptId).get();
+        const attempt = attemptSnap.data();
+        const questionsSnap = await db.collection('questions').where('exam_id', '==', attempt.exam_id).get();
+        const questions = questionsSnap.docs.map(q => ({ id: q.id, ...q.data() }));
+        let details = 'تفاصيل الإجابات:\n';
+        answers.forEach(ans => {
+            const q = questions.find(q => q.id === ans.question_id);
+            details += `س: ${q?.question_text}\nإجابة الطالب: ${ans.answer_given} - ${ans.is_correct ? '✅' : '❌'} (الصحيحة: ${q?.correct_answer})\n\n`;
+        });
+        alert(details);
+    }
+
+    // طلبات تغيير كلمة المرور
+    async function loadRequestsTab() {
+        const requests = await getCollection('passwordResetRequests');
+        let html = '<table class="w-full border"><thead><tr><th>الطالب</th><th>كلمة المرور الجديدة</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody>';
+        for (const req of requests) {
+            const userDoc = await db.collection('users').doc(req.user_id).get();
+            const userName = userDoc.exists ? userDoc.data().name : 'غير معروف';
+            html += `<tr>
+                <td class="border p-2">${userName}</td>
+                <td class="border p-2">${req.new_password}</td>
+                <td class="border p-2">${req.status}</td>
+                <td class="border p-2">
+                    ${req.status === 'pending' ? `<button onclick="approveRequest('${req.id}', '${req.user_id}', '${req.new_password}')" class="bg-green-600 text-white px-2 py-1 rounded text-sm">قبول</button>` : ''}
+                </td>
+            </tr>`;
+        }
+        html += '</tbody></table>';
+        document.getElementById('requests-tab').innerHTML = html;
+    }
+
+    async function approveRequest(reqId, userId, newPassword) {
+        const encrypted = CryptoJS.AES.encrypt(newPassword, SECRET_KEY).toString();
+        await db.collection('users').doc(userId).update({ password: encrypted });
+        await db.collection('passwordResetRequests').doc(reqId).update({ status: 'approved' });
+        loadRequestsTab();
+    }
+
+    // ========== لوحة تحكم الطالب ==========
+    function loadStudentDashboard() {
+        document.getElementById('student-name').innerText = currentUser.name;
+        document.getElementById('student-phone').innerText = currentUser.phone;
+        document.getElementById('student-grade').innerText = currentUser.class_group;
+        loadAvailableExams();
+        setupSearch();
+    }
+
+    function setupSearch() {
+        document.getElementById('search-exam').addEventListener('input', function(e) {
+            const searchTerm = e.target.value.toLowerCase();
+            filterExams(searchTerm);
+        });
+    }
+
+    async function loadAvailableExams() {
+        const exams = await getCollection('exams');
+        const attempts = await db.collection('attempts').where('user_id', '==', currentUser.id).get();
+        const attemptedExamIds = attempts.docs.map(doc => doc.data().exam_id);
+        window.allExams = exams.filter(exam => !attemptedExamIds.includes(exam.id));
+        displayExams(window.allExams);
+    }
+
+    function displayExams(examsArray) {
+        let html = '';
+        if (examsArray.length === 0) {
+            html = '<p class="text-gray-500">لا توجد اختبارات متاحة حالياً.</p>';
+        } else {
+            examsArray.forEach(exam => {
+                html += `<div class="border p-4 rounded-lg flex justify-between items-center hover:shadow-md transition">
+                    <div>
+                        <strong class="text-lg">${exam.title}</strong>
+                        <p class="text-sm text-gray-600">المدة: ${exam.duration} دقيقة</p>
+                    </div>
+                    <button onclick="startExam('${exam.id}')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg">
+                        <i class="fas fa-play ml-1"></i> بدء الاختبار
+                    </button>
+                </div>`;
+            });
+        }
+        document.getElementById('available-exams').innerHTML = html;
+    }
+
+    function filterExams(term) {
+        if (!window.allExams) return;
+        const filtered = window.allExams.filter(exam => exam.title.toLowerCase().includes(term));
+        displayExams(filtered);
+    }
+
+    // بدء الاختبار
+    async function startExam(examId) {
+        const examDoc = await db.collection('exams').doc(examId).get();
+        currentExam = { id: examDoc.id, ...examDoc.data() };
+        const questionsSnap = await db.collection('questions').where('exam_id', '==', examId).get();
+        currentExam.questions = questionsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        if (currentExam.questions.length === 0) {
+            alert('هذا الاختبار لا يحتوي على أسئلة بعد');
+            return;
+        }
+        const attempt = {
+            user_id: currentUser.id,
+            exam_id: examId,
+            start_time: new Date(),
+            end_time: null,
+            score: null
+        };
+        const attemptRef = await db.collection('attempts').add(attempt);
+        currentAttempt = { id: attemptRef.id, ...attempt };
+        examStartTime = new Date();
+        showPage('exam-page');
+        renderExam();
+        startTimer(currentExam.duration);
+        enableAntiCheat();
+    }
+
+    function renderExam() {
+        document.getElementById('exam-title').innerText = currentExam.title;
+        let qhtml = '';
+        currentExam.questions.forEach((q, index) => {
+            qhtml += `<div class="border p-4 rounded-lg">
+                <p class="font-semibold mb-2">${index+1}. ${q.question_text}</p>
+                <textarea name="q_${q.id}" rows="3" class="w-full border p-3 rounded-lg focus:ring-2 focus:ring-blue-400" placeholder="اكتب إجابتك هنا..."></textarea>
+            </div>`;
+        });
+        document.getElementById('questions-container').innerHTML = qhtml;
+    }
+
+    function startTimer(durationMinutes) {
+        const endTime = new Date(examStartTime.getTime() + durationMinutes * 60000);
+        examTimerInterval = setInterval(() => {
+            const now = new Date();
+            const diff = endTime - now;
+            if (diff <= 0) {
+                clearInterval(examTimerInterval);
+                document.getElementById('exam-timer').innerText = 'انتهى الوقت';
+                submitExam(true);
+                return;
+            }
+            const minutes = Math.floor(diff / 60000);
+            const seconds = Math.floor((diff % 60000) / 1000);
+            document.getElementById('exam-timer').innerText = `${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
+        }, 1000);
+    }
+
+    async function submitExam(auto = false) {
+        clearInterval(examTimerInterval);
+        const form = document.getElementById('exam-form');
+        const answers = [];
+        for (const q of currentExam.questions) {
+            const textarea = form.querySelector(`textarea[name="q_${q.id}"]`);
+            const answerGiven = textarea ? textarea.value.trim() : '';
+            const isCorrect = (answerGiven === q.correct_answer.trim());
+            answers.push({
+                attempt_id: currentAttempt.id,
+                question_id: q.id,
+                answer_given: answerGiven,
+                is_correct: isCorrect
+            });
+        }
+        const totalPoints = currentExam.questions.reduce((sum, q) => sum + (q.points || 1), 0);
+        const earned = answers.filter(a => a.is_correct).length * (currentExam.questions[0]?.points || 1);
+        await db.collection('attempts').doc(currentAttempt.id).update({
+            end_time: new Date(),
+            score: earned
+        });
+        for (const ans of answers) {
+            await db.collection('answers').add(ans);
+        }
+        document.getElementById('result-score').innerText = `${earned} من ${totalPoints}`;
+        document.getElementById('result-message').innerText = `لقد حصلت على ${earned} من ${totalPoints}`;
+        showPage('result-page');
+    }
+
+    function goToStudentDashboard() {
+        showPage('student-dashboard');
+    }
+
+    // أنظمة منع الغش
+    function enableAntiCheat() {
+        document.addEventListener('contextmenu', e => e.preventDefault());
+        document.addEventListener('keydown', e => {
+            if (e.ctrlKey && (e.key === 'c' || e.key === 'v' || e.key === 'x' || e.key === 'a')) e.preventDefault();
+            if (e.key === 'F12' || (e.ctrlKey && e.shiftKey && e.key === 'I')) e.preventDefault();
+        });
+        let visibilityLost = 0;
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                visibilityLost++;
+                if (visibilityLost >= 2) {
+                    alert('تم الخروج من الصفحة مرتين، سيتم تسليم الاختبار');
+                    submitExam(true);
+                } else {
+                    alert('تحذير: لا تخرج من صفحة الاختبار');
+                }
+            }
+        });
+        if (document.documentElement.requestFullscreen) {
+            document.documentElement.requestFullscreen();
+        }
+        document.addEventListener('fullscreenchange', () => {
+            if (!document.fullscreenElement) {
+                visibilityLost++;
+                if (visibilityLost >= 2) {
+                    alert('تم الخروج من وضع ملء الشاشة مرتين، سيتم تسليم الاختبار');
+                    submitExam(true);
+                } else {
+                    alert('يرجى العودة لوضع ملء الشاشة');
+                    document.documentElement.requestFullscreen();
+                }
+            }
+        });
+    }
+
+    // تهيئة أولية
+    window.onload = async () => {
+        // نعرض الصفحة الرئيسية بعد التحقق من عدم وجود شيء (لا ننتظر شيئاً)
+        showPage('home-page');
+        // إذا كان هناك رابط سري للأدمن
+        if (window.location.hash === '#admin-login') {
+            setTimeout(() => showPage('admin-login'), 500);
+        }
+    };
+</script>
+</body>
+</html>
